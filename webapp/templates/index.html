@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Catatan Keuangan + OCR Struk</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Catatan Keuangan</h1>
+    <span class="badge" title="Mode OCR aktif (env CHANDRA_OCR_METHOD)">
+      OCR: {{ ocr_method }}
+    </span>
+  </header>
+
+  <section class="cards">
+    <div class="card income">
+      <div class="card-label">Total Pemasukan</div>
+      <div class="card-value">Rp {{ "{:,.0f}".format(summary.total_income).replace(",", ".") }}</div>
+    </div>
+    <div class="card expense">
+      <div class="card-label">Total Pengeluaran</div>
+      <div class="card-value">Rp {{ "{:,.0f}".format(summary.total_expense).replace(",", ".") }}</div>
+    </div>
+    <div class="card balance">
+      <div class="card-label">Saldo</div>
+      <div class="card-value">Rp {{ "{:,.0f}".format(summary.balance).replace(",", ".") }}</div>
+    </div>
+  </section>
+
+  <main class="grid">
+    <!-- ============ KIRI: SCAN STRUK ============ -->
+    <section class="panel">
+      <h2>Scan Struk (OCR)</h2>
+      <p class="muted">
+        Upload foto/scan/PDF struk. Sistem akan ekstrak teks lalu coba auto-fill
+        form pengeluaran di sebelah kanan.
+      </p>
+
+      <form id="ocr-form" class="dropzone" enctype="multipart/form-data">
+        <input type="file" name="receipt" id="receipt"
+               accept="image/*,.pdf" required />
+        <label for="receipt" class="dropzone-label">
+          <span>Klik / drop file struk di sini</span>
+          <small>PNG, JPG, WEBP, PDF — maks 10 MB</small>
+        </label>
+        <button type="submit" class="btn btn-primary">Scan</button>
+      </form>
+
+      <div id="ocr-status" class="status hidden"></div>
+
+      <div id="ocr-result" class="ocr-result hidden">
+        <h3>Pratinjau</h3>
+        <img id="receipt-preview" alt="" />
+        <h3>Teks hasil OCR</h3>
+        <pre id="ocr-text"></pre>
+      </div>
+    </section>
+
+    <!-- ============ KANAN: FORM TRANSAKSI ============ -->
+    <section class="panel">
+      <h2>Tambah Transaksi</h2>
+      <form action="{{ url_for('create_transaction') }}" method="post" id="tx-form">
+        <div class="row">
+          <label>
+            Tipe
+            <select name="type" id="type" required>
+              <option value="expense">Pengeluaran</option>
+              <option value="income">Pemasukan</option>
+            </select>
+          </label>
+          <label>
+            Tanggal
+            <input type="date" name="occurred_at" id="occurred_at" />
+          </label>
+        </div>
+
+        <label>
+          Jumlah (Rp)
+          <input type="number" name="amount" id="amount" step="0.01" min="0" required />
+        </label>
+
+        <label>
+          Deskripsi
+          <input type="text" name="description" id="description"
+                 placeholder="Belanja di Toko Sembako Maju" />
+        </label>
+
+        <label>
+          Kategori
+          <input type="text" name="category" id="category"
+                 list="cats" placeholder="lainnya" />
+          <datalist id="cats">
+            <option value="makanan"></option>
+            <option value="transport"></option>
+            <option value="belanja"></option>
+            <option value="tagihan"></option>
+            <option value="gaji"></option>
+            <option value="lainnya"></option>
+          </datalist>
+        </label>
+
+        <input type="hidden" name="receipt_path" id="receipt_path" />
+        <input type="hidden" name="ocr_raw" id="ocr_raw" />
+
+        <button type="submit" class="btn btn-primary">Simpan</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- ============ TABEL TRANSAKSI ============ -->
+  <section class="panel">
+    <h2>Riwayat Transaksi</h2>
+    {% if transactions %}
+    <table class="tx-table">
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Tipe</th>
+          <th>Kategori</th>
+          <th>Deskripsi</th>
+          <th class="num">Jumlah</th>
+          <th>Struk</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in transactions %}
+        <tr class="{{ t.type }}">
+          <td>{{ t.occurred_at }}</td>
+          <td>
+            <span class="pill {{ t.type }}">
+              {{ 'Masuk' if t.type == 'income' else 'Keluar' }}
+            </span>
+          </td>
+          <td>{{ t.category }}</td>
+          <td>{{ t.description or '-' }}</td>
+          <td class="num">
+            {{ '+' if t.type == 'income' else '-' }}
+            Rp {{ "{:,.0f}".format(t.amount).replace(",", ".") }}
+          </td>
+          <td>
+            {% if t.receipt_path %}
+              <a href="{{ url_for('serve_upload', filename=t.receipt_path.split('/', 1)[1]) }}"
+                 target="_blank">lihat</a>
+            {% else %}-{% endif %}
+          </td>
+          <td>
+            <form action="{{ url_for('delete_tx', tx_id=t.id) }}" method="post"
+                  onsubmit="return confirm('Hapus transaksi ini?')">
+              <button type="submit" class="btn btn-link danger">hapus</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">Belum ada transaksi.</p>
+    {% endif %}
+  </section>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

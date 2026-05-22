@@ -224,3 +224,8 @@ __marimo__/
 .venv
 
 .idea/
+
+
+# Webapp runtime files
+webapp/finance.db
+webapp/uploads/
