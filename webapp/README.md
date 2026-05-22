@@ -30,13 +30,39 @@ Pilih lewat env var `CHANDRA_OCR_METHOD`:
 
 | Mode | Kebutuhan | Untuk apa |
 |------|-----------|-----------|
-| `mock` (default) | tidak ada | Develop / coba UI tanpa GPU. OCR mengembalikan struk contoh. |
-| `hf` | GPU + `pip install chandra-ocr[hf]` | Jalan langsung di proses Python (HuggingFace). |
-| `vllm` | Server vLLM aktif (`chandra_vllm`) | Produksi / batch processing. |
+| `mock` (default) | tidak ada | Develop / coba UI. OCR mengembalikan struk contoh. |
+| `tesseract` | binary `tesseract` + bahasa `ind` | **Struk cetak di CPU. Tanpa GPU. Rekomendasi untuk laptop.** |
+| `hf` | GPU + `pip install chandra-ocr[hf]` | Chandra OCR via HuggingFace. |
+| `vllm` | Server vLLM aktif (`chandra_vllm`) | Chandra OCR via vLLM (produksi). |
 
-> **Catatan hardware:** Chandra OCR adalah Vision Language Model.
-> Mode `hf` atau `vllm` praktis butuh GPU NVIDIA dengan VRAM ~16 GB+.
-> Mode `mock` cukup CPU.
+> **Catatan hardware:**
+> - Chandra (`hf` / `vllm`) butuh **GPU NVIDIA ~16 GB VRAM**. Tidak realistis di
+>   GPU 4 GB seperti RTX 3050 4GB — bahkan versi 4-bit pun akan kepenuhan
+>   begitu vision encoder menambahkan image embeddings.
+> - **Pakai `tesseract` kalau hardware terbatas.** Cukup CPU. Untuk struk
+>   cetak rapi, akurasinya sudah memadai.
+
+### Install Tesseract per OS
+
+| OS | Perintah |
+|----|----------|
+| Ubuntu/Debian | `sudo apt install tesseract-ocr tesseract-ocr-ind tesseract-ocr-eng` |
+| macOS (Homebrew) | `brew install tesseract tesseract-lang` |
+| Windows | Download installer dari [UB-Mannheim Tesseract](https://github.com/UB-Mannheim/tesseract/wiki). Centang **Indonesian** saat install. Lalu set env `CHANDRA_OCR_TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe` |
+
+Verifikasi:
+
+```bash
+tesseract --version
+tesseract --list-langs   # harus muncul 'ind' dan 'eng'
+```
+
+Optional env:
+
+| Env | Default | Fungsi |
+|-----|---------|--------|
+| `CHANDRA_OCR_TESSERACT_LANG` | `ind+eng` | Bahasa OCR. Bisa `eng`, `ind`, atau gabungan |
+| `CHANDRA_OCR_TESSERACT_CMD`  | (auto)  | Path absolut ke `tesseract.exe` (Windows) |
 
 ## Cara menjalankan
 
@@ -53,7 +79,24 @@ Buka <http://localhost:5000>. OCR endpoint akan mengembalikan teks contoh
 (`TOKO SEMBAKO MAJU ... TOTAL 176.490 ...`) supaya alur auto-fill bisa diuji
 tanpa model nyata.
 
-### 2. Mode `hf` (HuggingFace, butuh GPU)
+### 2. Mode `tesseract` (CPU — rekomendasi untuk laptop tanpa GPU besar)
+
+Install binary tesseract dulu (lihat tabel di atas), lalu:
+
+```bash
+pip install -r webapp/requirements.txt
+CHANDRA_OCR_METHOD=tesseract python -m webapp.app
+```
+
+Untuk Windows PowerShell:
+
+```powershell
+$env:CHANDRA_OCR_METHOD="tesseract"
+$env:CHANDRA_OCR_TESSERACT_CMD="C:\Program Files\Tesseract-OCR\tesseract.exe"
+python -m webapp.app
+```
+
+### 3. Mode `hf` (HuggingFace, butuh GPU)
 
 ```bash
 pip install -e .[hf]
@@ -64,7 +107,7 @@ CHANDRA_OCR_METHOD=hf python -m webapp.app
 Saat OCR pertama kali dipanggil, model `datalab-to/chandra-ocr-2` akan
 auto-download dari HuggingFace.
 
-### 3. Mode `vllm` (server vLLM)
+### 4. Mode `vllm` (server vLLM)
 
 Terminal 1 — start server vLLM (butuh Docker + GPU):
 
